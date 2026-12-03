@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="鸭兰红旅 · 数字向导 —— 杭州临平区鸭兰村红色文化赋能乡村振兴高校社会实践调研交互原型">
+  <title>鸭兰红旅 · 数字向导</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a href="#appMain" class="skip-link">跳至主内容</a>
+
+  <!-- 宣纸画卷底韵：层叠江南水墨远山与浅金云霞（纯代码内联 SVG，零外链） -->
+  <div class="stage-backdrop" aria-hidden="true">
+    <div class="backdrop-sun-glow"></div>
+    <svg class="backdrop-bamboo" viewBox="0 0 260 320" xmlns="http://www.w3.org/2000/svg">
+      <path d="M250 10 Q180 75 135 155 Q110 205 98 280" fill="none" stroke="#2F5568" stroke-width="2" stroke-opacity="0.14" stroke-linecap="round"/>
+      <path d="M188 76 Q142 62 110 78 Q148 84 188 76 Z" fill="#2F5568" fill-opacity="0.1"/>
+      <path d="M164 114 Q118 118 88 142 Q128 134 164 114 Z" fill="#2F5568" fill-opacity="0.09"/>
+      <path d="M142 152 Q188 140 218 158 Q180 162 142 152 Z" fill="#2F5568" fill-opacity="0.085"/>
+      <path d="M122 192 Q78 202 52 226 Q90 216 122 192 Z" fill="#2F5568" fill-opacity="0.08"/>
+    </svg>
+    <svg class="backdrop-mountains" viewBox="0 0 1440 340" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="bgMtnFar" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#2F5568" stop-opacity="0.15"/>
+          <stop offset="100%" stop-color="#2F5568" stop-opacity="0.02"/>
+        </linearGradient>
+        <linearGradient id="bgMtnMid" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#3E6774" stop-opacity="0.14"/>
+          <stop offset="100%" stop-color="#C59A51" stop-opacity="0.03"/>
+        </linearGradient>
+        <linearGradient id="bgMtnNear" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#C59A51" stop-opacity="0.14"/>
+          <stop offset="100%" stop-color="#F7F4EC" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <path d="M0 215 Q165 110 340 168 T720 128 T1120 176 T1440 120 V340 H0 Z" fill="url(#bgMtnFar)"/>
+      <path d="M0 252 Q210 178 450 224 T930 182 T1440 218 V340 H0 Z" fill="url(#bgMtnMid)"/>
+      <path d="M0 288 Q280 232 580 274 T1140 248 T1440 272 V340 H0 Z" fill="url(#bgMtnNear)"/>
+    </svg>
+  </div>
+
+  <div class="app-shell" id="appShell">
+    <!-- 顶部固定标识栏 -->
+    <header class="app-header" role="banner">
+      <div class="header-inner">
+        <div class="header-main">
+          <div class="brand-group">
+            <span class="brand-seal" id="brandSealSlot" aria-hidden="true"></span>
+            <div class="brand-titles">
+              <h1 class="brand-name">鸭兰红旅 · 数字向导</h1>
+              <p class="brand-sub">杭州临平区鸭兰村 · 红色文化赋能乡村振兴</p>
+            </div>
+          </div>
+          <span class="scene-chip" id="headerSceneChip">点位 ①</span>
+        </div>
+        <div class="header-notice-bar">
+          <span class="demo-badge">
+            <span class="demo-badge-dot" aria-hidden="true"></span>
+            公开资料整理 · 调研演示版
+          </span>
+          <span class="audio-hint-tag">默认静音 · 点按听讲</span>
+          <button
+            type="button"
+            class="fullscreen-btn"
+            id="fullscreenToggleBtn"
+            aria-pressed="false"
+            aria-label="切换全屏演示模式"
+          >
+            <span class="fullscreen-btn-icon" id="fullscreenBtnIcon" aria-hidden="true"></span>
+            <span class="fullscreen-btn-label" id="fullscreenBtnLabel">全屏演示</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 主内容滚动区 -->
+    <main class="app-main" id="appMain" tabindex="-1">
+      <!-- 场景 1：展馆扫码听故事 -->
+      <section
+        class="scene-panel"
+        id="scene-hall"
+        data-scene="hall"
+        role="tabpanel"
+        aria-labelledby="nav-hall"
+        hidden
+      ></section>
+
+      <!-- 场景 2：工坊扫码看绣品 -->
+      <section
+        class="scene-panel"
+        id="scene-craft"
+        data-scene="craft"
+        role="tabpanel"
+        aria-labelledby="nav-craft"
+        hidden
+      ></section>
+
+      <!-- 场景 3：候车扫码做明信片 -->
+      <section
+        class="scene-panel"
+        id="scene-bus"
+        data-scene="bus"
+        role="tabpanel"
+        aria-labelledby="nav-bus"
+        hidden
+      ></section>
+    </main>
+
+    <!-- 轻提示浮层 -->
+    <div class="toast-region" aria-live="polite" aria-atomic="true">
+      <div class="toast-message" id="toastMessage" hidden></div>
+    </div>
+
+    <!-- 博物馆工作人员内容维护工作台（覆盖在演示视口内，默认关闭） -->
+    <div
+      class="curator-drawer"
+      id="curatorDrawer"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="curatorDrawerTitle"
+      hidden
+    ></div>
+
+    <!-- 底部三步演示导航栏 -->
+    <nav class="bottom-nav" role="tablist" aria-label="鸭兰红旅三步演示导航">
+      <button
+        type="button"
+        class="nav-item"
+        id="nav-hall"
+        role="tab"
+        data-target="hall"
+        aria-controls="scene-hall"
+        aria-selected="true"
+      >
+        <span class="nav-icon" id="navIconHall" aria-hidden="true"></span>
+        <span class="nav-label">① 展馆听故事</span>
+      </button>
+
+      <button
+        type="button"
+        class="nav-item"
+        id="nav-craft"
+        role="tab"
+        data-target="craft"
+        aria-controls="scene-craft"
+        aria-selected="false"
+      >
+        <span class="nav-icon-wrap">
+          <span class="nav-icon" id="navIconCraft" aria-hidden="true"></span>
+          <span class="nav-badge" id="navFavoriteBadge" aria-label="已收藏绣品数量" hidden>0</span>
+        </span>
+        <span class="nav-label">② 工坊看绣品</span>
+      </button>
+
+      <button
+        type="button"
+        class="nav-item"
+        id="nav-bus"
+        role="tab"
+        data-target="bus"
+        aria-controls="scene-bus"
+        aria-selected="false"
+      >
+        <span class="nav-icon" id="navIconBus" aria-hidden="true"></span>
+        <span class="nav-label">③ 候车存明信片</span>
+      </button>
+    </nav>
+  </div>
+
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
