@@ -63,6 +63,16 @@
           <span class="audio-hint-tag">默认静音 · 点按听讲</span>
           <button
             type="button"
+            class="fullscreen-btn reset-demo-btn"
+            id="resetDemoBtn"
+            aria-label="一键重置当前演示体验进度"
+            title="清空印章、对话与测试盲区，一键恢复初始演示状态"
+          >
+            <span class="fullscreen-btn-icon" id="resetDemoBtnIcon" aria-hidden="true"></span>
+            <span class="fullscreen-btn-label">重置演示</span>
+          </button>
+          <button
+            type="button"
             class="fullscreen-btn"
             id="fullscreenToggleBtn"
             aria-pressed="false"
@@ -134,7 +144,10 @@
         aria-controls="scene-hall"
         aria-selected="true"
       >
-        <span class="nav-icon" id="navIconHall" aria-hidden="true"></span>
+        <span class="nav-icon-wrap">
+          <span class="nav-icon" id="navIconHall" aria-hidden="true"></span>
+          <span class="nav-stamp-dot" id="navStampHall" title="已点亮薪火章" hidden>火</span>
+        </span>
         <span class="nav-label">① 展馆听故事</span>
       </button>
 
@@ -150,6 +163,7 @@
         <span class="nav-icon-wrap">
           <span class="nav-icon" id="navIconCraft" aria-hidden="true"></span>
           <span class="nav-badge" id="navFavoriteBadge" aria-label="已收藏绣品数量" hidden>0</span>
+          <span class="nav-stamp-dot is-left" id="navStampCraft" title="已点亮绣艺章" hidden>绣</span>
         </span>
         <span class="nav-label">② 工坊看绣品</span>
       </button>
@@ -163,7 +177,10 @@
         aria-controls="scene-bus"
         aria-selected="false"
       >
-        <span class="nav-icon" id="navIconBus" aria-hidden="true"></span>
+        <span class="nav-icon-wrap">
+          <span class="nav-icon" id="navIconBus" aria-hidden="true"></span>
+          <span class="nav-stamp-dot" id="navStampBus" title="已点亮水乡章" hidden>乡</span>
+        </span>
         <span class="nav-label">③ 候车存明信片</span>
       </button>
     </nav>

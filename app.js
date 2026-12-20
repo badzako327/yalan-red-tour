@@ -29,7 +29,20 @@
     speechSession: 0,
     audioElement: null,
     toastTimer: null,
-    postcardSaved: false
+    postcardSaved: false,
+    /* V5 新增交互状态：三段史料、分人群口吻、暗号核验、三站印章、盲区池、AI 纹样工作室 */
+    hallChapterId: 'c-1928',
+    hallAudienceMode: 'general',
+    signalChoiceToken: null,
+    signalChoiceAction: null,
+    signalResult: null,
+    stamps: { hall: false, craft: false, bus: false },
+    blindSpots: [],
+    prefillQaQuestion: '',
+    studioMotif: 'lanmei',
+    studioCarrier: 'handkerchief',
+    studioPalette: 'teal',
+    studioText: '鸭兰'
   };
 
   /* ========================================================================
@@ -496,6 +509,154 @@
         summaryEl.innerHTML =
           '本次体验已收藏 <strong>' + count + '</strong> 件鸭兰绣品（' + escapeHtml(names) + '），带走一段鸭兰水乡记忆。';
       }
+    }
+  }
+
+  /* ========================================================================
+     三站轻集章持久化与同步（展馆薪火章 · 工坊绣艺章 · 候车水乡章）
+     ======================================================================== */
+  function loadStamps() {
+    var base = { hall: false, craft: false, bus: false };
+    try {
+      var raw = global.localStorage.getItem(DATA.meta.stampsStorageKey);
+      if (!raw) return base;
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        base.hall = Boolean(parsed.hall);
+        base.craft = Boolean(parsed.craft);
+        base.bus = Boolean(parsed.bus);
+      }
+    } catch (e) {
+      /* ignore */
+    }
+    return base;
+  }
+
+  function saveStamps() {
+    try {
+      global.localStorage.setItem(DATA.meta.stampsStorageKey, JSON.stringify(state.stamps));
+    } catch (e) {
+      /* ignore */
+    }
+  }
+
+  function countEarnedStamps() {
+    var n = 0;
+    if (state.stamps.hall) n++;
+    if (state.stamps.craft) n++;
+    if (state.stamps.bus) n++;
+    return n;
+  }
+
+  function earnStamp(stampId, options) {
+    var opts = options || {};
+    if (!stampId || !(stampId in state.stamps)) return false;
+    var isNew = !state.stamps[stampId];
+    state.stamps[stampId] = true;
+    saveStamps();
+    syncStampUI();
+    if (isNew && !opts.silent) {
+      var meta = (DATA.stamps || []).find(function (s) { return s.id === stampId; });
+      if (meta) {
+        showToast('已点亮「' + meta.name + '」，将自动印入候车明信片');
+      }
+    }
+    return isNew;
+  }
+
+  function syncStampUI() {
+    var dotHall = document.getElementById('navStampHall');
+    var dotCraft = document.getElementById('navStampCraft');
+    var dotBus = document.getElementById('navStampBus');
+    if (dotHall) dotHall.hidden = !state.stamps.hall;
+    if (dotCraft) dotCraft.hidden = !state.stamps.craft;
+    if (dotBus) dotBus.hidden = !state.stamps.bus;
+
+    /* 同步更新候车页集章条与电子明信片印章 */
+    var countEl = document.getElementById('busStampCountText');
+    if (countEl) {
+      var c = countEarnedStamps();
+      countEl.textContent = c === 3
+        ? '已集齐 3/3 枚 · 全部印入明信片'
+        : '已集 ' + c + '/3 枚 · 点未亮印章可前往打卡';
+    }
+    document.querySelectorAll('[data-stamp-pill]').forEach(function (el) {
+      var sid = el.getAttribute('data-stamp-pill');
+      el.classList.toggle('is-earned', Boolean(sid && state.stamps[sid]));
+    });
+
+    var hallPill = document.getElementById('hallStampPill');
+    if (hallPill) {
+      hallPill.classList.toggle('is-earned', Boolean(state.stamps.hall));
+      hallPill.textContent = state.stamps.hall ? '已点亮「薪火章」' : '完成点亮「薪火章」';
+    }
+    var craftPill = document.getElementById('craftStampPill');
+    if (craftPill) {
+      craftPill.classList.toggle('is-earned', Boolean(state.stamps.craft));
+      craftPill.textContent = state.stamps.craft ? '已点亮「绣艺章」' : '体验点亮「绣艺章」';
+    }
+
+    var postcardCanvas = document.getElementById('postcardCanvas');
+    if (postcardCanvas) {
+      drawPostcard(postcardCanvas);
+    }
+  }
+
+  /* ========================================================================
+     游客提问盲区沉淀池（解决“AI 用完即丢”，沉淀游客未命中问题供馆员一键补录）
+     ======================================================================== */
+  function loadBlindSpots() {
+    try {
+      var raw = global.localStorage.getItem(DATA.meta.blindSpotsStorageKey);
+      if (!raw) return [];
+      var parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.slice(0, 20) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveBlindSpots() {
+    try {
+      global.localStorage.setItem(DATA.meta.blindSpotsStorageKey, JSON.stringify(state.blindSpots));
+    } catch (e) {
+      /* ignore */
+    }
+  }
+
+  function recordBlindSpot(questionText) {
+    var q = String(questionText || '').trim();
+    if (q.length < 2) return;
+    var existing = state.blindSpots.find(function (item) {
+      return item.question === q;
+    });
+    var nowStr = formatTodayCN();
+    if (existing) {
+      existing.count = (existing.count || 1) + 1;
+      existing.lastAskedAt = nowStr;
+    } else {
+      state.blindSpots.unshift({
+        id: 'bs-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        question: q,
+        count: 1,
+        lastAskedAt: nowStr
+      });
+      if (state.blindSpots.length > 20) {
+        state.blindSpots = state.blindSpots.slice(0, 20);
+      }
+    }
+    saveBlindSpots();
+  }
+
+  function removeBlindSpotByText(questionText) {
+    var q = String(questionText || '').trim();
+    if (!q) return;
+    var before = state.blindSpots.length;
+    state.blindSpots = state.blindSpots.filter(function (item) {
+      return item.question !== q;
+    });
+    if (state.blindSpots.length !== before) {
+      saveBlindSpots();
     }
   }
 
@@ -1547,6 +1708,11 @@
         }
       : KnowledgeEngine.answerLocally(query);
 
+    /* 若本地知识库未命中，自动沉淀进馆员后台“游客提问盲区池”供后续补录 */
+    if (localRes && localRes.badgeType === 'bounded') {
+      recordBlindSpot(query);
+    }
+
     state.chatMessages.push({
       id: 'msg-g-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
       role: 'guide',
@@ -1690,27 +1856,110 @@
     }
   }
 
+  function getActiveHallChapter(h) {
+    var chapters = DATA.hall.chapters || [];
+    var ch = chapters.find(function (item) { return item.id === state.hallChapterId; }) || chapters[1] || chapters[0];
+    if (!ch) {
+      return {
+        id: 'c-1928',
+        eyebrow: h.eyebrow,
+        eraLabel: DATA.hall.eraLabel,
+        readTime: h.readTime,
+        title: h.title,
+        artType: 'island',
+        keyFacts: DATA.hall.keyFacts || [],
+        story: h.story,
+        audienceTexts: { general: h.story, youth: h.story, party: h.story },
+        source: h.storySource,
+        isPrimary1928: true
+      };
+    }
+    var isPrimary = ch.id === 'c-1928';
+    return {
+      id: ch.id,
+      eyebrow: isPrimary ? h.eyebrow : ch.eyebrow,
+      eraLabel: ch.eraLabel,
+      readTime: isPrimary ? h.readTime : ch.readTime,
+      title: isPrimary ? h.title : ch.title,
+      artType: ch.artType,
+      keyFacts: ch.keyFacts || [],
+      story: isPrimary ? h.story : ch.story,
+      audienceTexts: {
+        general: isPrimary ? h.story : ch.audienceTexts.general,
+        youth: ch.audienceTexts.youth,
+        party: ch.audienceTexts.party
+      },
+      source: isPrimary ? h.storySource : ch.source,
+      isPrimary1928: isPrimary
+    };
+  }
+
   /* ========================================================================
-     渲染页面 1：展馆扫码听故事（hall）—— 游客核心故事 + 自由语音/文字对话
+     渲染页面 1：展馆扫码听故事（hall）—— 三段史料 + 分人群讲解 + 15 秒暗号核验 + 自由问答
      ======================================================================== */
   function renderHallScene() {
     var container = document.getElementById('scene-hall');
     if (!container) return;
 
     var h = state.hallContent || getDefaultHallContent();
-    var hasStoryHumanAudio = MediaStore.has(getStoryAudioKey());
-    var storyAudioItem = MediaStore.get(getStoryAudioKey());
-    var storyBtnLabel = hasStoryHumanAudio ? '听真人讲解' : '听讲解';
-    var storyVoicePill = hasStoryHumanAudio
+    var activeChapter = getActiveHallChapter(h);
+    var activeMode = state.hallAudienceMode || 'general';
+    var activeStoryText = (activeChapter.audienceTexts && activeChapter.audienceTexts[activeMode]) || activeChapter.story;
+
+    var useHumanStoryAudio = activeChapter.isPrimary1928 && activeMode === 'general' && MediaStore.has(getStoryAudioKey());
+    var storyAudioItem = useHumanStoryAudio ? MediaStore.get(getStoryAudioKey()) : null;
+    var storyBtnLabel = useHumanStoryAudio ? '听真人讲解' : '听讲解';
+    var activeAudienceObj = (DATA.hall.audienceModes || []).find(function (m) { return m.id === activeMode; });
+    var storyVoicePill = useHumanStoryAudio
       ? '<span class="voice-origin-pill is-human">真人原声' +
           (storyAudioItem && storyAudioItem.duration ? ' · ' + formatDuration(storyAudioItem.duration) : '') +
         '</span>'
-      : '<span class="voice-origin-pill is-fallback">可由馆员上传真人原声</span>';
+      : '<span class="voice-origin-pill is-fallback">' +
+          escapeHtml(activeAudienceObj ? activeAudienceObj.label + '视角' : '可由馆员上传真人原声') +
+        '</span>';
 
     var coverMedia = MediaStore.get('hall-cover-image');
-    var visualStripHtml = coverMedia && coverMedia.url
-      ? '<img class="hall-uploaded-photo" src="' + coverMedia.url + '" alt="' + escapeHtml(h.title) + ' 展陈配图">'
-      : SVG.hallIslandStrip();
+    var visualStripHtml = '';
+    if (activeChapter.isPrimary1928 && coverMedia && coverMedia.url) {
+      visualStripHtml = '<img class="hall-uploaded-photo" src="' + coverMedia.url + '" alt="' + escapeHtml(activeChapter.title) + ' 展陈配图">';
+    } else if (activeChapter.artType === 'branch') {
+      visualStripHtml = SVG.hallBranchStrip();
+    } else if (activeChapter.artType === 'resistance') {
+      visualStripHtml = SVG.hallResistanceStrip();
+    } else {
+      visualStripHtml = SVG.hallIslandStrip();
+    }
+
+    var chapterTabsHtml = (DATA.hall.chapters || []).length > 0
+      ? '<div class="hall-chapter-tabs" role="tablist" aria-label="鸭兰村三段红色史料切换">' +
+          DATA.hall.chapters.map(function (ch) {
+            var selected = ch.id === activeChapter.id;
+            return (
+              '<button type="button" class="hall-chapter-btn' + (selected ? ' is-active' : '') + '" ' +
+                'role="tab" aria-selected="' + (selected ? 'true' : 'false') + '" data-hall-chapter="' + escapeHtml(ch.id) + '">' +
+                escapeHtml(ch.tabLabel) +
+              '</button>'
+            );
+          }).join('') +
+        '</div>'
+      : '';
+
+    var audienceBarHtml = (DATA.hall.audienceModes || []).length > 0
+      ? '<div class="hall-audience-bar" role="group" aria-label="切换讲解受众口吻">' +
+          '<span class="hall-audience-label">讲解口吻</span>' +
+          '<div class="hall-audience-pills">' +
+            DATA.hall.audienceModes.map(function (m) {
+              var active = m.id === activeMode;
+              return (
+                '<button type="button" class="audience-pill' + (active ? ' is-active' : '') + '" ' +
+                  'aria-pressed="' + (active ? 'true' : 'false') + '" data-audience-mode="' + escapeHtml(m.id) + '">' +
+                  escapeHtml(m.label) +
+                '</button>'
+              );
+            }).join('') +
+          '</div>' +
+        '</div>'
+      : '';
 
     /* 馆藏参考资料折叠展示（上传后同步供 AI 检索） */
     var archivesHtml = '';
@@ -1755,9 +2004,9 @@
       ? '<span class="qa-engine-badge is-online">' + SVG.icon('globe') + '<span>馆藏 + 联网 AI</span></span>'
       : '<span class="qa-engine-badge is-local">' + SVG.icon('database') + '<span>本地馆藏检索</span></span>';
 
-    var keyFactsHtml = (DATA.hall.keyFacts || []).length > 0
+    var keyFactsHtml = (activeChapter.keyFacts || []).length > 0
       ? '<div class="hall-facts-strip" aria-label="核心史实要点">' +
-          DATA.hall.keyFacts.map(function (fact) {
+          activeChapter.keyFacts.map(function (fact) {
             return '<span class="hall-fact-pill">' + escapeHtml(fact) + '</span>';
           }).join('') +
         '</div>'
@@ -1768,37 +2017,109 @@
       (h.archives || []).filter(function (a) { return Boolean(a.fullText || a.excerpt); }).length +
       (DATA.hall.knowledgeBase || []).length + 1;
 
+    var blindCount = (state.blindSpots || []).length;
+    var curatorBtnLabel = blindCount > 0
+      ? DATA.hall.curator.entryLabel + ' (' + blindCount + ')'
+      : DATA.hall.curator.entryLabel;
+
+    /* 15 秒“1928 接头暗号”微互动卡 */
+    var sq = DATA.hall.signalQuiz;
+    var signalCardHtml = '';
+    if (sq) {
+      var tokenHtml = sq.tokenOptions.map(function (opt) {
+        var sel = state.signalChoiceToken === opt.id;
+        var okClass = state.signalResult === 'success' && opt.correct ? ' is-correct' : (sel ? ' is-selected' : '');
+        return (
+          '<button type="button" class="signal-opt-btn' + okClass + '" data-signal-token="' + escapeHtml(opt.id) + '" aria-pressed="' + (sel ? 'true' : 'false') + '">' +
+            escapeHtml(opt.label) +
+          '</button>'
+        );
+      }).join('');
+      var actionHtml = sq.actionOptions.map(function (opt) {
+        var sel = state.signalChoiceAction === opt.id;
+        var okClass = state.signalResult === 'success' && opt.correct ? ' is-correct' : (sel ? ' is-selected' : '');
+        return (
+          '<button type="button" class="signal-opt-btn' + okClass + '" data-signal-action="' + escapeHtml(opt.id) + '" aria-pressed="' + (sel ? 'true' : 'false') + '">' +
+            escapeHtml(opt.label) +
+          '</button>'
+        );
+      }).join('');
+      var fbHtml = state.signalResult === 'success'
+        ? '<div class="signal-feedback is-success" role="status">' + escapeHtml(sq.successMsg) + '</div>'
+        : state.signalResult === 'retry'
+          ? '<div class="signal-feedback is-retry" role="status">' + escapeHtml(sq.retryMsg) + '</div>'
+          : '';
+      signalCardHtml =
+        '<section class="hall-signal-card" aria-labelledby="hallSignalTitle">' +
+          '<div class="hall-signal-head">' +
+            '<h3 class="hall-signal-title" id="hallSignalTitle">' + escapeHtml(sq.title) + '</h3>' +
+            '<span class="stamp-status-pill' + (state.stamps.hall ? ' is-earned' : '') + '" id="hallStampPill">' +
+              (state.stamps.hall ? '已点亮「薪火章」' : '完成点亮「薪火章」') +
+            '</span>' +
+          '</div>' +
+          '<p class="hall-signal-sub">' + escapeHtml(sq.subtitle) + '</p>' +
+          '<div class="signal-groups">' +
+            '<div>' +
+              '<div class="signal-group-label">' + escapeHtml(sq.tokenLabel) + '</div>' +
+              '<div class="signal-options" role="group" aria-label="选择手持信物">' + tokenHtml + '</div>' +
+            '</div>' +
+            '<div>' +
+              '<div class="signal-group-label">' + escapeHtml(sq.actionLabel) + '</div>' +
+              '<div class="signal-options" role="group" aria-label="选择辨认动作">' + actionHtml + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="signal-actions-row">' +
+            '<button type="button" class="signal-verify-btn" id="verifySignalBtn">' +
+              SVG.icon('check') +
+              '<span>' + (state.signalResult === 'success' ? '已核验通过' : '核验两重暗号') + '</span>' +
+            '</button>' +
+            '<span class="source-note" style="margin-top:0;border-top:none;padding-top:0;">' +
+              '<span class="source-note-icon" aria-hidden="true">' + SVG.icon('source') + '</span>' +
+              '<span>' + escapeHtml(sq.source) + '</span>' +
+            '</span>' +
+          '</div>' +
+          fbHtml +
+        '</section>';
+    }
+
     container.innerHTML =
       '<div class="hall-workspace">' +
-      /* 核心故事卡片：0 秒直入主题 + 微动态水墨大画卷 + 史实要点徽章 + 馆员维护入口 */
+      /* 核心故事卡片：0 秒直入主题 + 三段历史切换 + 分人群讲解口吻 + 馆员维护入口 */
       '<article class="card card-hero hall-story-card" aria-labelledby="hallStoryTitle">' +
         '<div class="eyebrow-row">' +
-          '<span class="eyebrow-tag">' + escapeHtml(h.eyebrow) + '</span>' +
+          '<span class="eyebrow-tag">' + escapeHtml(activeChapter.eyebrow) + '</span>' +
           '<div class="hall-eyebrow-meta-group">' +
-            '<span class="eyebrow-meta">' + escapeHtml(h.readTime) + '</span>' +
+            '<span class="eyebrow-meta">' + escapeHtml(activeChapter.readTime) + '</span>' +
             '<button type="button" class="curator-entry-btn" id="openCuratorBtn" aria-label="打开博物馆内容维护工作台">' +
               SVG.icon('edit') +
-              '<span>' + escapeHtml(DATA.hall.curator.entryLabel) + '</span>' +
+              '<span>' + escapeHtml(curatorBtnLabel) + '</span>' +
             '</button>' +
           '</div>' +
         '</div>' +
-        '<h2 class="serif-title" id="hallStoryTitle">' + escapeHtml(h.title) + '</h2>' +
-        (DATA.hall.eraLabel ? '<p class="hall-era-line">' + escapeHtml(DATA.hall.eraLabel) + '</p>' : '') +
+        chapterTabsHtml +
+        '<h2 class="serif-title" id="hallStoryTitle">' + escapeHtml(activeChapter.title) + '</h2>' +
+        (activeChapter.eraLabel ? '<p class="hall-era-line">' + escapeHtml(activeChapter.eraLabel) + '</p>' : '') +
         '<div class="hall-illustration-strip">' +
           visualStripHtml +
+          '<span class="hall-scene-caption">' +
+            (activeChapter.isPrimary1928 && coverMedia && coverMedia.url
+              ? '馆员上传实景展陈图'
+              : '史料场景轻复原 · 依据公开记载') +
+          '</span>' +
           '<div class="strip-voice-bars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>' +
         '</div>' +
         keyFactsHtml +
+        audienceBarHtml +
         '<div class="story-excerpt-box">' +
-          '<p class="story-body">' + escapeHtml(h.story) + '</p>' +
+          '<p class="story-body">' + escapeHtml(activeStoryText) + '</p>' +
         '</div>' +
         '<div class="action-row">' +
-          buildSpeechButtonHtml('hall-story', storyBtnLabel, '播放展馆核心故事讲解', { isHuman: hasStoryHumanAudio }) +
+          buildSpeechButtonHtml('hall-story', storyBtnLabel, '播放展馆核心故事讲解', { isHuman: useHumanStoryAudio }) +
           storyVoicePill +
         '</div>' +
         '<p class="source-note">' +
           '<span class="source-note-icon" aria-hidden="true">' + SVG.icon('source') + '</span>' +
-          '<span>' + escapeHtml(h.storySource) + '</span>' +
+          '<span>' + escapeHtml(activeChapter.source) + '</span>' +
         '</p>' +
         archivesHtml +
       '</article>' +
@@ -1848,6 +2169,9 @@
       '</section>' +
       '</div>' +
 
+      /* 15 秒接头暗号情景核验卡 */
+      signalCardHtml +
+
       /* 底部史料核实红线提示 */
       '<p class="redline-note">' +
         (onlineReady
@@ -1862,16 +2186,76 @@
     var openBtn = document.getElementById('openCuratorBtn');
     if (openBtn) {
       openBtn.addEventListener('click', function () {
-        openCuratorDrawer('story');
+        openCuratorDrawer(state.blindSpots.length > 0 ? 'qa' : 'story');
       });
     }
 
-    /* 绑定展馆主讲解播放 */
+    /* 绑定三段历史切换 */
+    container.querySelectorAll('[data-hall-chapter]').forEach(function (tabBtn) {
+      tabBtn.addEventListener('click', function () {
+        var cid = tabBtn.getAttribute('data-hall-chapter');
+        if (cid && cid !== state.hallChapterId) {
+          SpeechController.stop();
+          state.hallChapterId = cid;
+          renderHallScene();
+        }
+      });
+    });
+
+    /* 绑定分人群讲解口吻切换 */
+    container.querySelectorAll('[data-audience-mode]').forEach(function (modeBtn) {
+      modeBtn.addEventListener('click', function () {
+        var mid = modeBtn.getAttribute('data-audience-mode');
+        if (mid && mid !== state.hallAudienceMode) {
+          SpeechController.stop();
+          state.hallAudienceMode = mid;
+          renderHallScene();
+        }
+      });
+    });
+
+    /* 绑定展馆主讲解播放（点按听讲同步点亮薪火章） */
     var storyBtn = container.querySelector('[data-speech-id="hall-story"]');
     if (storyBtn) {
       storyBtn.addEventListener('click', function () {
-        var speechText = h.title.replace(/[《》]/g, '') + '。' + h.story;
-        SpeechController.toggle('hall-story', speechText, storyBtn, getStoryAudioKey());
+        var speechText = activeChapter.title.replace(/[《》]/g, '') + '。' + activeStoryText;
+        SpeechController.toggle('hall-story', speechText, storyBtn, useHumanStoryAudio ? getStoryAudioKey() : null);
+        earnStamp('hall');
+      });
+    }
+
+    /* 绑定 15 秒接头暗号选项与核验 */
+    container.querySelectorAll('[data-signal-token]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.signalChoiceToken = btn.getAttribute('data-signal-token');
+        if (state.signalResult === 'retry') state.signalResult = null;
+        renderHallScene();
+      });
+    });
+    container.querySelectorAll('[data-signal-action]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.signalChoiceAction = btn.getAttribute('data-signal-action');
+        if (state.signalResult === 'retry') state.signalResult = null;
+        renderHallScene();
+      });
+    });
+    var verifyBtn = document.getElementById('verifySignalBtn');
+    if (verifyBtn && sq) {
+      verifyBtn.addEventListener('click', function () {
+        if (!state.signalChoiceToken || !state.signalChoiceAction) {
+          showToast('请先分别选择第一重信物和第二重动作');
+          return;
+        }
+        var okToken = sq.tokenOptions.some(function (o) { return o.id === state.signalChoiceToken && o.correct; });
+        var okAction = sq.actionOptions.some(function (o) { return o.id === state.signalChoiceAction && o.correct; });
+        if (okToken && okAction) {
+          state.signalResult = 'success';
+          earnStamp('hall');
+          renderHallScene();
+        } else {
+          state.signalResult = 'retry';
+          renderHallScene();
+        }
       });
     }
 
@@ -1911,6 +2295,13 @@
         }
         inputEl.value = '';
         handleVisitorAsk(val, { viaVoice: false });
+        /* 更新馆员维护角标计数 */
+        var ob = document.getElementById('openCuratorBtn');
+        if (ob) {
+          var bc = (state.blindSpots || []).length;
+          var span = ob.querySelector('span');
+          if (span) span.textContent = bc > 0 ? DATA.hall.curator.entryLabel + ' (' + bc + ')' : DATA.hall.curator.entryLabel;
+        }
       });
     }
 
@@ -2207,7 +2598,7 @@
 
   function buildCuratorQaFormHtml(item, isNew) {
     var titleText = isNew ? '新增有界问题与答复' : '编辑问题与答复';
-    var qVal = item ? item.question : '';
+    var qVal = item ? item.question : (state.prefillQaQuestion || '');
     var aVal = item ? item.answer : '';
     var sVal = item ? item.source : '来源：鸭兰村展馆工作人员核实整理';
     var audioSectionHtml = !isNew && item
@@ -2344,7 +2735,45 @@
           : '') +
       '</section>';
 
+    var blindListHtml = (state.blindSpots || []).length > 0
+      ? '<div class="blindspot-list">' +
+          state.blindSpots.map(function (b) {
+            return (
+              '<div class="blindspot-item">' +
+                '<div class="blindspot-q-wrap">' +
+                  '<div class="blindspot-q-text">' + escapeHtml(b.question) + '</div>' +
+                  '<div class="blindspot-q-meta">' +
+                    '<span class="blindspot-count-pill">被问 ' + (b.count || 1) + ' 次</span>' +
+                    '<span>最近：' + escapeHtml(b.lastAskedAt || '今日') + '</span>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="curator-qa-actions" style="margin-top:0;">' +
+                  '<button type="button" class="c-btn is-sm is-primary" data-blindspot-promote="' + escapeHtml(b.id) + '">' +
+                    SVG.icon('plus') +
+                    '<span>一键补录为词条</span>' +
+                  '</button>' +
+                  '<button type="button" class="c-btn is-sm" data-blindspot-dismiss="' + escapeHtml(b.id) + '">忽略</button>' +
+                '</div>' +
+              '</div>'
+            );
+          }).join('') +
+        '</div>'
+      : '<p class="curator-helper" style="margin-top:8px;">当前暂无未命中提问。游客在展馆向 AI 提出超出本地馆藏的问题时，会自动沉淀于此，方便讲解员按需核实补录。</p>';
+
+    var blindSpotCardHtml =
+      '<section class="curator-card blindspot-card">' +
+        '<div class="curator-card-head">' +
+          '<h3 class="curator-card-title">游客提问盲区沉淀池（数据沉淀）</h3>' +
+          '<span class="qa-engine-badge ' + (state.blindSpots.length > 0 ? 'is-online' : 'is-local') + '">' +
+            (state.blindSpots.length > 0 ? '待补录 ' + state.blindSpots.length + ' 条' : '暂无盲区') +
+          '</span>' +
+        '</div>' +
+        '<p class="curator-helper">自动收集游客问过但现有本地馆藏未覆盖的问题，点击“一键补录”即可核实入库，让知识库越用越全。</p>' +
+        blindListHtml +
+      '</section>';
+
     return (
+      blindSpotCardHtml +
       aiConfigCardHtml +
       '<section class="curator-card">' +
         '<div class="curator-card-head">' +
@@ -2778,10 +3207,12 @@
             source: sText || '来源：鸭兰村展馆工作人员核实整理'
           });
           state.editingQaId = newId;
+          state.prefillQaQuestion = '';
+          removeBlindSpotByText(qText);
           saveHallContent();
           renderHallScene();
           renderCuratorDrawer();
-          showToast('已添加新问题，现在可直接上传或录制该条问答的真人音频');
+          showToast('已补录进知识库，现在可直接上传或录制该条问答的真人音频');
         } else {
           var target = state.hallContent.questions.find(function (item) {
             return item.id === state.editingQaId;
@@ -2862,6 +3293,37 @@
         });
       });
     });
+
+    /* 绑定游客盲区“一键补录为词条”与“忽略” */
+    drawer.querySelectorAll('[data-blindspot-promote]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var bid = btn.getAttribute('data-blindspot-promote');
+        var item = state.blindSpots.find(function (b) { return b.id === bid; });
+        if (!item) return;
+        RecorderController.abort();
+        SpeechController.stop();
+        state.prefillQaQuestion = item.question;
+        state.editingQaId = '__new__';
+        renderCuratorDrawer();
+        var formCard = document.getElementById('curatorQaFormCard');
+        if (formCard) {
+          formCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        var ansEl = document.getElementById('qaEditAnswer');
+        if (ansEl) ansEl.focus();
+      });
+    });
+
+    drawer.querySelectorAll('[data-blindspot-dismiss]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var bid = btn.getAttribute('data-blindspot-dismiss');
+        state.blindSpots = state.blindSpots.filter(function (b) { return b.id !== bid; });
+        saveBlindSpots();
+        renderHallScene();
+        renderCuratorDrawer();
+        showToast('已从盲区池移除');
+      });
+    });
   }
 
   /* ========================================================================
@@ -2921,6 +3383,104 @@
       })
       .join('');
 
+    var st = c.aiStudio;
+    var activeMotifObj = (st && st.motifs.find(function (m) { return m.id === state.studioMotif; })) || (st && st.motifs[0]);
+    var activePaletteObj = (st && st.palettes.find(function (p) { return p.id === state.studioPalette; })) || (st && st.palettes[0]);
+
+    var aiStudioHtml = st
+      ? '<section class="card ai-studio-card" aria-labelledby="aiStudioTitle">' +
+          '<div class="eyebrow-row">' +
+            '<span class="eyebrow-tag">' + escapeHtml(st.eyebrow) + '</span>' +
+            '<span class="stamp-status-pill' + (state.stamps.craft ? ' is-earned' : '') + '" id="craftStampPill">' +
+              (state.stamps.craft ? '已点亮「绣艺章」' : '体验点亮「绣艺章」') +
+            '</span>' +
+          '</div>' +
+          '<h3 class="serif-subtitle" id="aiStudioTitle">' + escapeHtml(st.title) + '</h3>' +
+          '<p class="ai-studio-intro">' + escapeHtml(st.intro) + '</p>' +
+          '<div class="ai-studio-layout">' +
+            '<div class="ai-studio-controls">' +
+              '<div class="studio-control-group">' +
+                '<span class="studio-control-label">① 选鸭兰水乡纹样元素</span>' +
+                '<div class="studio-chip-row" role="group" aria-label="选择纹样元素">' +
+                  st.motifs.map(function (m) {
+                    var on = m.id === state.studioMotif;
+                    return '<button type="button" class="studio-chip' + (on ? ' is-active' : '') + '" data-studio-motif="' + escapeHtml(m.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + escapeHtml(m.name) + '</button>';
+                  }).join('') +
+                '</div>' +
+              '</div>' +
+              '<div class="studio-control-group">' +
+                '<span class="studio-control-label">② 选非遗器物载体</span>' +
+                '<div class="studio-chip-row" role="group" aria-label="选择器物载体">' +
+                  st.carriers.map(function (cr) {
+                    var on = cr.id === state.studioCarrier;
+                    return '<button type="button" class="studio-chip' + (on ? ' is-active' : '') + '" data-studio-carrier="' + escapeHtml(cr.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + escapeHtml(cr.name) + '</button>';
+                  }).join('') +
+                '</div>' +
+              '</div>' +
+              '<div class="studio-control-group">' +
+                '<span class="studio-control-label">③ 选江南传统丝线配色</span>' +
+                '<div class="studio-chip-row" role="group" aria-label="选择丝线配色">' +
+                  st.palettes.map(function (pl) {
+                    var on = pl.id === state.studioPalette;
+                    return (
+                      '<button type="button" class="studio-chip' + (on ? ' is-active' : '') + '" data-studio-palette="' + escapeHtml(pl.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+                        '<span class="studio-swatch" style="background:' + escapeHtml(pl.primary) + ';" aria-hidden="true"></span>' +
+                        '<span>' + escapeHtml(pl.name) + '</span>' +
+                      '</button>'
+                    );
+                  }).join('') +
+                '</div>' +
+              '</div>' +
+              '<div class="studio-control-group">' +
+                '<label class="studio-control-label" for="studioCustomTextInput">④ 可选绣字留念（0–6 字，实时排入草图）</label>' +
+                '<input type="text" id="studioCustomTextInput" class="form-input" maxlength="6" placeholder="如：鸭兰、岁安，或留空" value="' + escapeHtml(state.studioText) + '">' +
+              '</div>' +
+              '<div class="ai-boundary-grid" style="margin-top:14px;">' +
+                '<div class="ai-boundary-box">' +
+                  '<div class="ai-boundary-title">' + escapeHtml(st.aiRoleTitle) + '</div>' +
+                  '<p class="ai-boundary-desc">' + escapeHtml(st.aiRoleDesc) + '</p>' +
+                '</div>' +
+                '<div class="ai-boundary-box is-artisan">' +
+                  '<div class="ai-boundary-title">' + escapeHtml(st.artisanRoleTitle) + '</div>' +
+                  '<p class="ai-boundary-desc">' + escapeHtml(st.artisanRoleDesc) + '</p>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="ai-studio-preview-col">' +
+              '<div class="ai-studio-canvas-wrap">' +
+                '<canvas id="embroideryDraftCanvas" class="ai-studio-canvas" width="640" height="480" role="img" aria-label="AI 辅助鸭兰村绣花纹样起稿预览"></canvas>' +
+              '</div>' +
+              '<p class="craft-highlights" id="studioStitchAdviceText"><strong>绣娘工艺建议：</strong>' + escapeHtml(activeMotifObj ? activeMotifObj.stitchAdvice : '') + '</p>' +
+              '<button type="button" class="studio-download-btn" id="downloadCraftSpecBtn">' +
+                SVG.icon('download') +
+                '<span>' + escapeHtml(st.downloadBtnText) + '</span>' +
+              '</button>' +
+            '</div>' +
+          '</div>' +
+          ((st.craftWisdomSteps && st.craftWisdomSteps.length > 0)
+            ? '<div class="craft-wisdom-block">' +
+                '<div class="craft-wisdom-head">' +
+                  '<span class="craft-wisdom-title">' + escapeHtml(st.craftWisdomTitle) + '</span>' +
+                  '<span class="craft-wisdom-badge">经验资产化</span>' +
+                '</div>' +
+                '<div class="craft-wisdom-grid">' +
+                  st.craftWisdomSteps.map(function (ws) {
+                    return (
+                      '<div class="craft-wisdom-item">' +
+                        '<div class="craft-wisdom-top">' +
+                          '<span class="craft-wisdom-num">' + escapeHtml(ws.step) + '</span>' +
+                          '<span class="craft-wisdom-name">' + escapeHtml(ws.name) + '</span>' +
+                        '</div>' +
+                        '<p class="craft-wisdom-tip">' + escapeHtml(ws.tip) + '</p>' +
+                      '</div>'
+                    );
+                  }).join('') +
+                '</div>' +
+              '</div>'
+            : '') +
+        '</section>'
+      : '';
+
     container.innerHTML =
       /* 顶部正式非遗荣誉牌匾 + 数字向导简短导语 */
       '<section class="ich-banner" aria-labelledby="ichOfficialTitle">' +
@@ -2945,6 +3505,9 @@
 
       /* 两类在售绣品卡片（严格仅保留收藏按钮，无价格、无二维码、无购买链接） */
       '<div class="craft-grid">' + productsHtml + '</div>' +
+
+      /* AI 纹样辅助起稿 × 绣娘手工参考单 */
+      aiStudioHtml +
 
       /* 真实共同富裕故事展板 */
       '<article class="card wealth-story-card" aria-labelledby="wealthStoryTitle">' +
@@ -2989,8 +3552,78 @@
         container.querySelectorAll('[data-craft-view-id="' + pid + '"]').forEach(function (b) {
           b.classList.toggle('is-active', b.getAttribute('data-craft-view-mode') === mode);
         });
+        if (mode === 'zoom') {
+          earnStamp('craft');
+        }
       });
     });
+
+    /* 绑定 AI 纹样辅助起稿交互与参考单导出 */
+    var draftCanvas = document.getElementById('embroideryDraftCanvas');
+    if (draftCanvas) {
+      drawEmbroideryDraft(draftCanvas);
+    }
+    function refreshStudioCanvasAndAdvice() {
+      var cv = document.getElementById('embroideryDraftCanvas');
+      if (cv) drawEmbroideryDraft(cv);
+      var adv = document.getElementById('studioStitchAdviceText');
+      if (adv && DATA.craft.aiStudio) {
+        var mObj = DATA.craft.aiStudio.motifs.find(function (m) { return m.id === state.studioMotif; });
+        if (mObj) {
+          adv.innerHTML = '<strong>绣娘工艺建议：</strong>' + escapeHtml(mObj.stitchAdvice);
+        }
+      }
+      earnStamp('craft');
+    }
+
+    container.querySelectorAll('[data-studio-motif]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.studioMotif = btn.getAttribute('data-studio-motif') || 'lanmei';
+        container.querySelectorAll('[data-studio-motif]').forEach(function (b) {
+          var on = b.getAttribute('data-studio-motif') === state.studioMotif;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        refreshStudioCanvasAndAdvice();
+      });
+    });
+    container.querySelectorAll('[data-studio-carrier]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.studioCarrier = btn.getAttribute('data-studio-carrier') || 'handkerchief';
+        container.querySelectorAll('[data-studio-carrier]').forEach(function (b) {
+          var on = b.getAttribute('data-studio-carrier') === state.studioCarrier;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        refreshStudioCanvasAndAdvice();
+      });
+    });
+    container.querySelectorAll('[data-studio-palette]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.studioPalette = btn.getAttribute('data-studio-palette') || 'teal';
+        container.querySelectorAll('[data-studio-palette]').forEach(function (b) {
+          var on = b.getAttribute('data-studio-palette') === state.studioPalette;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        refreshStudioCanvasAndAdvice();
+      });
+    });
+    var studioTextEl = document.getElementById('studioCustomTextInput');
+    if (studioTextEl) {
+      studioTextEl.addEventListener('input', function () {
+        state.studioText = studioTextEl.value.trim().slice(0, 6);
+        var cv = document.getElementById('embroideryDraftCanvas');
+        if (cv) drawEmbroideryDraft(cv);
+      });
+    }
+    var specBtn = document.getElementById('downloadCraftSpecBtn');
+    if (specBtn) {
+      specBtn.addEventListener('click', function () {
+        earnStamp('craft');
+        exportCraftSpecPNG();
+      });
+    }
 
     /* 绑定工坊导语语音 */
     var introBtn = container.querySelector('[data-speech-id="craft-intro"]');
@@ -3018,11 +3651,406 @@
   }
 
   /* ========================================================================
-     渲染页面 3：候车扫码做明信片（bus）
+     纯本地 Canvas 2D：《AI 纹样辅助起稿 × 绣娘手工定制参考单》绘制与导出
+     ======================================================================== */
+  function drawEmbroideryDraft(canvas) {
+    if (!canvas || !canvas.getContext) return;
+    var ctx = canvas.getContext('2d');
+    var W = canvas.width;
+    var H = canvas.height;
+    var st = DATA.craft.aiStudio;
+    var motifObj = st.motifs.find(function (m) { return m.id === state.studioMotif; }) || st.motifs[0];
+    var carrierObj = st.carriers.find(function (c) { return c.id === state.studioCarrier; }) || st.carriers[0];
+    var pal = st.palettes.find(function (p) { return p.id === state.studioPalette; }) || st.palettes[0];
+
+    /* 1. 宣纸底色与细微棉麻经纬纹 */
+    ctx.fillStyle = '#FAF5EA';
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(212, 200, 180, 0.28)';
+    ctx.lineWidth = 1;
+    for (var gx = 0; gx < W; gx += 16) {
+      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+    }
+    for (var gy = 0; gy < H; gy += 16) {
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+    }
+    ctx.restore();
+
+    /* 2. 器物载体轮廓（手绢方帕 / 帆布袋） */
+    var cx = W * 0.5;
+    var cy = H * 0.52;
+    ctx.save();
+    if (carrierObj.id === 'handkerchief') {
+      var sq = 310;
+      var sx = cx - sq / 2;
+      var sy = cy - sq / 2 + 4;
+      ctx.shadowColor = 'rgba(38, 43, 46, 0.09)';
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 6;
+      roundedRectPath(ctx, sx, sy, sq, sq, 12);
+      ctx.fillStyle = '#FFFCF7';
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = '#DDD2BE';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      /* 手工锁边虚线内框 */
+      ctx.setLineDash([5, 4]);
+      roundedRectPath(ctx, sx + 14, sy + 14, sq - 28, sq - 28, 7);
+      ctx.strokeStyle = pal.secondary;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      /* 原色帆布袋 + 双肩织带提手 */
+      var bw = 250;
+      var bh = 270;
+      var bx = cx - bw / 2;
+      var by = cy - bh / 2 + 34;
+      ctx.strokeStyle = '#CFC1A8';
+      ctx.lineWidth = 14;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(bx + 54, by + 6);
+      ctx.bezierCurveTo(bx + 54, by - 78, bx + bw - 54, by - 78, bx + bw - 54, by + 6);
+      ctx.stroke();
+      ctx.strokeStyle = '#EFE6D5';
+      ctx.lineWidth = 9;
+      ctx.stroke();
+
+      ctx.shadowColor = 'rgba(38, 43, 46, 0.1)';
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 8;
+      roundedRectPath(ctx, bx, by, bw, bh, 14);
+      ctx.fillStyle = '#F6EFE0';
+      ctx.fill();
+      ctx.shadowColor = 'transparent';
+      ctx.strokeStyle = '#D5C7AE';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(bx + 12, by + 22);
+      ctx.lineTo(bx + bw - 12, by + 22);
+      ctx.strokeStyle = '#C7B89E';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      cy = by + bh * 0.54;
+    }
+    ctx.restore();
+
+    /* 3. 针脚质感矢量水乡纹样 */
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (motifObj.id === 'lanmei') {
+      /* 折枝兰梅：主枝 + 三朵五瓣叠色梅花 + 兰叶 */
+      ctx.strokeStyle = pal.primary;
+      ctx.lineWidth = 4.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-88, 66);
+      ctx.bezierCurveTo(-40, 20, 12, -14, 82, -56);
+      ctx.stroke();
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-26, 12);
+      ctx.quadraticCurveTo(-56, -24, -74, -52);
+      ctx.moveTo(14, -12);
+      ctx.quadraticCurveTo(46, 12, 72, 34);
+      ctx.stroke();
+
+      /* 兰叶手工针脚 */
+      ctx.strokeStyle = pal.secondary;
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([7, 3]);
+      ctx.beginPath();
+      ctx.moveTo(-78, 62);
+      ctx.quadraticCurveTo(-30, 56, 26, 76);
+      ctx.moveTo(-64, 58);
+      ctx.quadraticCurveTo(-18, 34, 44, 54);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      /* 三朵叠色梅花 */
+      var blossoms = [[-46, -26, 22], [16, -26, 26], [60, -48, 18], [52, 20, 17]];
+      blossoms.forEach(function (bl) {
+        for (var k = 0; k < 5; k++) {
+          var ang = (Math.PI * 2 * k) / 5 - Math.PI / 2;
+          ctx.beginPath();
+          ctx.arc(bl[0] + Math.cos(ang) * bl[2] * 0.56, bl[1] + Math.sin(ang) * bl[2] * 0.56, bl[2] * 0.42, 0, Math.PI * 2);
+          ctx.fillStyle = k % 2 === 0 ? pal.primary : pal.secondary;
+          ctx.globalAlpha = 0.86;
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.arc(bl[0], bl[1], bl[2] * 0.22, 0, Math.PI * 2);
+        ctx.fillStyle = pal.accent;
+        ctx.fill();
+      });
+    } else if (motifObj.id === 'canal') {
+      /* 运河水波：多层齐针弧波 + 云水回旋 */
+      for (var row = -2; row <= 2; row++) {
+        ctx.beginPath();
+        var ry = row * 28;
+        ctx.moveTo(-98, ry);
+        for (var wx = -98; wx < 98; wx += 48) {
+          ctx.quadraticCurveTo(wx + 12, ry - 15, wx + 24, ry);
+          ctx.quadraticCurveTo(wx + 36, ry + 15, wx + 48, ry);
+        }
+        ctx.strokeStyle = row % 2 === 0 ? pal.primary : pal.secondary;
+        ctx.lineWidth = row === 0 ? 4 : 2.6;
+        ctx.setLineDash(row % 2 === 0 ? [9, 3] : [5, 3]);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      /* 中央水乡圆月云纹 */
+      ctx.beginPath();
+      ctx.arc(0, -46, 22, 0, Math.PI * 2);
+      ctx.strokeStyle = pal.accent;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+    } else if (motifObj.id === 'boat') {
+      /* 千亩墩轻舟：孤岛亭影 + 乌篷小舟 + 细密水纹 */
+      ctx.fillStyle = pal.secondary;
+      ctx.globalAlpha = 0.35;
+      ctx.beginPath();
+      ctx.moveTo(-88, 12);
+      ctx.quadraticCurveTo(-18, -36, 76, 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      /* 小亭飞檐 */
+      ctx.strokeStyle = pal.primary;
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(-24, -18); ctx.quadraticCurveTo(0, -34, 24, -18);
+      ctx.moveTo(-14, -18); ctx.lineTo(-14, 4);
+      ctx.moveTo(14, -18); ctx.lineTo(14, 4);
+      ctx.stroke();
+
+      /* 乌篷小舟 */
+      ctx.fillStyle = pal.primary;
+      ctx.beginPath();
+      ctx.moveTo(-58, 34);
+      ctx.quadraticCurveTo(-4, 52, 56, 32);
+      ctx.lineTo(44, 44);
+      ctx.quadraticCurveTo(-4, 58, -46, 44);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(-6, 34, 22, Math.PI, 0);
+      ctx.fillStyle = pal.accent;
+      ctx.fill();
+
+      /* 齐针水波 */
+      ctx.strokeStyle = pal.secondary;
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([8, 4]);
+      ctx.beginPath();
+      ctx.moveTo(-86, 62); ctx.quadraticCurveTo(0, 54, 86, 62);
+      ctx.moveTo(-64, 76); ctx.quadraticCurveTo(0, 70, 64, 76);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      /* 湿地莲藕：荷叶脉络 + 盛放莲花 */
+      ctx.fillStyle = pal.secondary;
+      ctx.globalAlpha = 0.72;
+      ctx.beginPath();
+      ctx.ellipse(-28, 22, 62, 34, -0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#FFFCF7';
+      ctx.lineWidth = 1.4;
+      for (var lv = -2; lv <= 2; lv++) {
+        ctx.beginPath();
+        ctx.moveTo(-28, 22);
+        ctx.lineTo(-28 + lv * 22, 22 - 22 + Math.abs(lv) * 4);
+        ctx.stroke();
+      }
+      /* 莲花瓣 */
+      var petals = [-0.55, -0.26, 0, 0.26, 0.55];
+      petals.forEach(function (ang, idx) {
+        ctx.save();
+        ctx.translate(30, -14);
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.ellipse(0, -24, 13, 30, 0, 0, Math.PI * 2);
+        ctx.fillStyle = idx === 2 ? pal.primary : pal.accent;
+        ctx.globalAlpha = idx === 2 ? 0.92 : 0.76;
+        ctx.fill();
+        ctx.restore();
+      });
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = pal.primary;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(30, 14); ctx.quadraticCurveTo(28, 52, 18, 76);
+      ctx.stroke();
+    }
+
+    /* 可选用户自定义绣字 */
+    var customTxt = (state.studioText || '').trim();
+    if (customTxt) {
+      ctx.fillStyle = pal.primary;
+      ctx.font = '700 22px "Songti SC", "STSong", "Noto Serif SC", "SimSun", serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(customTxt, 0, 108);
+    }
+    ctx.restore();
+
+    /* 4. 工艺指引批注标线（突出人机分工） */
+    ctx.save();
+    ctx.fillStyle = 'rgba(47, 85, 104, 0.9)';
+    roundedRectPath(ctx, 18, 16, 152, 30, 15);
+    ctx.fill();
+    ctx.fillStyle = '#FFFCF7';
+    ctx.font = '600 13px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('AI 辅助构图 · 草图预览', 94, 36);
+
+    /* 左下角标注：起针藏线须手工（带精准工艺锚点圆环） */
+    ctx.strokeStyle = '#7D5B20';
+    ctx.lineWidth = 1.3;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(148, H - 40);
+    ctx.lineTo(cx - 56, cy + 44);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(cx - 56, cy + 44, 5, 0, Math.PI * 2);
+    ctx.fillStyle = '#FFFCF7';
+    ctx.fill();
+    ctx.strokeStyle = '#B5382A';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    ctx.fillStyle = '#7D5B20';
+    ctx.font = '600 12.5px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('起针藏线与线脚松紧需绣娘手工把控', 18, H - 20);
+
+    /* 右上角红印 */
+    ctx.fillStyle = '#B5382A';
+    roundedRectPath(ctx, W - 98, 16, 80, 28, 6);
+    ctx.fill();
+    ctx.fillStyle = '#FFFCF7';
+    ctx.font = '700 12.5px "Songti SC", "STSong", serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('鸭兰绣艺', W - 58, 35);
+    ctx.restore();
+  }
+
+  function exportCraftSpecPNG() {
+    var st = DATA.craft.aiStudio;
+    if (!st) return;
+    var motifObj = st.motifs.find(function (m) { return m.id === state.studioMotif; }) || st.motifs[0];
+    var carrierObj = st.carriers.find(function (c) { return c.id === state.studioCarrier; }) || st.carriers[0];
+    var pal = st.palettes.find(function (p) { return p.id === state.studioPalette; }) || st.palettes[0];
+
+    var out = document.createElement('canvas');
+    out.width = 960;
+    out.height = 1180;
+    var ctx = out.getContext('2d');
+    if (!ctx) return;
+
+    ctx.fillStyle = '#F7F4EC';
+    ctx.fillRect(0, 0, out.width, out.height);
+    roundedRectPath(ctx, 28, 28, out.width - 56, out.height - 56, 18);
+    ctx.fillStyle = '#FFFCF7';
+    ctx.fill();
+    ctx.strokeStyle = '#DFD3BE';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    /* 顶部抬头 */
+    ctx.fillStyle = '#2F5568';
+    ctx.font = '600 22px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText('杭州临平 · 鸭兰村非遗工坊 · 人机分工定制参考单', 64, 92);
+    ctx.fillStyle = '#262B2E';
+    ctx.font = '700 40px "Songti SC", "STSong", "SimSun", serif';
+    ctx.fillText('《绣娘手工定制参考单》', 60, 148);
+
+    /* 中央复用实时预览草图 */
+    var draftCv = document.getElementById('embroideryDraftCanvas');
+    if (draftCv) {
+      drawEmbroideryDraft(draftCv);
+      ctx.drawImage(draftCv, 64, 178, 832, 624);
+    }
+
+    /* 参数规格区 */
+    var infoY = 844;
+    ctx.fillStyle = '#262B2E';
+    ctx.font = '700 25px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText('纹样元素：' + motifObj.name + '    |    器物载体：' + carrierObj.name, 64, infoY);
+    ctx.fillText('丝线配色：' + pal.name + '    |    绣字留念：' + (state.studioText ? state.studioText : '不加字'), 64, infoY + 46);
+
+    ctx.fillStyle = '#2F5568';
+    ctx.font = '600 22px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText('传统针法建议：' + motifObj.stitchAdvice, 64, infoY + 102);
+
+    /* 底部人机边界提示 */
+    roundedRectPath(ctx, 64, infoY + 132, 832, 118, 12);
+    ctx.fillStyle = 'rgba(181, 56, 42, 0.06)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(181, 56, 42, 0.28)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#B5382A';
+    ctx.font = '700 22px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText('人机分工说明：AI 负责 10 秒辅助构图起稿，传统“线脚法”与起针藏线须由鸭兰绣娘手工完成。', 88, infoY + 180);
+    ctx.fillStyle = '#5E686D';
+    ctx.font = '500 20px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillText('生成日期：' + formatTodayCN() + '   ·   本单仅作工坊工艺沟通参考，不含标价与线上交易', 88, infoY + 222);
+
+    try {
+      var dataUrl = out.toDataURL('image/png');
+      var a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = st.downloadFilename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('已保存《绣娘手工定制参考单》，可出示给工坊绣娘沟通参考');
+    } catch (e) {
+      showToast('参考单生成失败，请重试');
+    }
+  }
+
+  /* ========================================================================
+     渲染页面 3：候车扫码做明信片（bus）—— 电子明信片 + 三站集章 + 哒克兰岛实用贴士
      ======================================================================== */
   function renderBusScene() {
     var container = document.getElementById('scene-bus');
     var b = DATA.bus;
+    var earnedCount = countEarnedStamps();
+
+    var stampPillsHtml = (DATA.stamps || []).map(function (st) {
+      var on = Boolean(state.stamps[st.id]);
+      return (
+        '<button type="button" class="stamp-pill' + (on ? ' is-earned' : '') + '" data-stamp-pill="' + escapeHtml(st.id) + '" data-jump-scene="' + escapeHtml(st.scene) + '" title="' + escapeHtml(st.hint) + '">' +
+          '<span class="stamp-seal-mini">' + escapeHtml(st.short.slice(0, 1)) + '</span>' +
+          '<span>' + escapeHtml(st.name) + '</span>' +
+        '</button>'
+      );
+    }).join('');
+
+    var islandSpotsHtml = (b.islandSpots || []).map(function (sp) {
+      return (
+        '<div class="island-spot-item">' +
+          '<div class="island-spot-top">' +
+            '<span class="island-spot-name">' + escapeHtml(sp.name) + '</span>' +
+            '<span class="island-spot-tag">' + escapeHtml(sp.tag) + '</span>' +
+          '</div>' +
+          '<p class="island-spot-desc">' + escapeHtml(sp.desc) + '</p>' +
+        '</div>'
+      );
+    }).join('');
 
     container.innerHTML =
       '<div class="bus-workspace">' +
@@ -3040,12 +4068,21 @@
           '</div>' +
         '</section>' +
 
-        /* 醒目保存动作区 + 现场实时留念落款 + 轻量暖心闭环小结 */
+        /* 醒目保存动作区 + 三站集章条 + 现场实时留念落款 + 轻量暖心闭环小结 */
         '<div class="bus-actions-panel">' +
           '<div class="bus-meta-card">' +
             '<span class="eyebrow-tag">候车留念 · 高清电子明信片</span>' +
             '<h2 class="serif-title" style="margin-top:6px;">《' + escapeHtml(b.postcard.title) + '》</h2>' +
             '<p class="bus-meta-desc">' + escapeHtml(b.postcard.location) + ' · ' + escapeHtml(b.postcard.phrase) + '</p>' +
+          '</div>' +
+          '<div class="stamp-passport-bar" aria-label="鸭兰三站集章进度">' +
+            '<div class="stamp-passport-head">' +
+              '<span class="stamp-passport-title">' + SVG.icon('stamp') + '<span>鸭兰三站红章（实时盖入明信片）</span></span>' +
+              '<span class="stamp-passport-count" id="busStampCountText">' +
+                (earnedCount === 3 ? '已集齐 3/3 枚 · 全部印入明信片' : '已集 ' + earnedCount + '/3 枚 · 点未亮印章可前往打卡') +
+              '</span>' +
+            '</div>' +
+            '<div class="stamp-pills-row">' + stampPillsHtml + '</div>' +
           '</div>' +
           '<div class="bus-signature-box">' +
             '<label class="bus-signature-label" for="postcardSignatureInput">专属留念落款（实时印制到明信片）</label>' +
@@ -3068,12 +4105,33 @@
             '<p id="busClosingSummaryText"></p>' +
           '</div>' +
         '</div>' +
-      '</div>';
+      '</div>' +
+
+      /* 面向游客的哒克兰岛实用去处指南（不写宏观业绩，把红旅客流自然引向岛上村民业态） */
+      (islandSpotsHtml
+        ? '<section class="island-guide-card" style="max-width:1060px;margin:0 auto;width:100%;" aria-labelledby="islandGuideTitle">' +
+            '<div class="island-guide-head">' +
+              SVG.icon('compass') +
+              '<h3 class="island-guide-title" id="islandGuideTitle">' + escapeHtml(b.islandGuideTitle) + '</h3>' +
+            '</div>' +
+            '<p class="island-guide-sub">' + escapeHtml(b.islandGuideSub) + '</p>' +
+            '<div class="island-spots-grid">' + islandSpotsHtml + '</div>' +
+          '</section>'
+        : '');
 
     var canvas = document.getElementById('postcardCanvas');
     if (canvas) {
       drawPostcard(canvas);
     }
+
+    container.querySelectorAll('[data-jump-scene]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var target = btn.getAttribute('data-jump-scene');
+        if (target && target !== 'bus') {
+          switchScene(target, { updateUrl: true });
+        }
+      });
+    });
 
     var sigInput = document.getElementById('postcardSignatureInput');
     if (sigInput) {
@@ -3401,7 +4459,7 @@
     /* 雅致细分隔短线 */
     ctx.beginPath();
     ctx.moveTo(64, footerTop + 98);
-    ctx.lineTo(520, footerTop + 98);
+    ctx.lineTo(476, footerTop + 98);
     ctx.strokeStyle = '#DDD2BE';
     ctx.lineWidth = 1.4;
     ctx.stroke();
@@ -3442,7 +4500,50 @@
     });
     ctx.restore();
 
-    /* 5. 右下角朱红色“鸭兰留念”方印 */
+    /* 5. 三站打卡迷你红印（薪火 · 绣艺 · 水乡）与右下角朱红“鸭兰留念”方印 */
+    ctx.save();
+    ctx.fillStyle = '#8C8476';
+    ctx.font = '500 14px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('三站游历印记', W - 302, footerTop + 78);
+    ctx.restore();
+    var stampsMeta = DATA.stamps || [];
+    for (var sm = 0; sm < stampsMeta.length; sm++) {
+      var stItem = stampsMeta[sm];
+      var earned = Boolean(state.stamps && state.stamps[stItem.id]);
+      var sx = W - 364 + sm * 62;
+      var sy = footerTop + 114;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate((sm - 1) * 0.045);
+      roundedRectPath(ctx, -23, -23, 46, 46, 8);
+      if (earned) {
+        ctx.fillStyle = 'rgba(181, 56, 42, 0.92)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 252, 247, 0.65)';
+        ctx.lineWidth = 1.4;
+        roundedRectPath(ctx, -19, -19, 38, 38, 5);
+        ctx.stroke();
+        ctx.fillStyle = '#FFFCF7';
+        ctx.font = '700 17px "Songti SC", "STSong", "SimSun", serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(stItem.short, 0, 1);
+      } else {
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = 'rgba(180, 166, 144, 0.72)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(140, 132, 118, 0.65)';
+        ctx.font = '500 15px "Songti SC", "STSong", "SimSun", serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(stItem.short, 0, 1);
+      }
+      ctx.restore();
+    }
+
     drawRedSeal(ctx, W - 166, footerTop + 56, 104, cfg.sealTop, cfg.sealBottom, rand);
   }
 
@@ -3905,8 +5006,9 @@
       global.scrollTo(0, 0);
     }
 
-    /* 切入候车页时确保同步最新收藏数 */
+    /* 切入候车页时自动点亮“水乡章”并同步最新收藏数与明信片印章 */
     if (validId === 'bus') {
+      earnStamp('bus', { silent: Boolean(opts.silentStamp) });
       syncFavoriteUI();
     }
 
@@ -3936,6 +5038,8 @@
     state.favorites = loadFavorites();
     state.hallContent = loadHallContent();
     state.aiConfig = loadAiConfig();
+    state.stamps = loadStamps();
+    state.blindSpots = loadBlindSpots();
 
     /* 注入顶部徽标与底部三步导航内联 SVG 图标 */
     var brandSealSlot = document.getElementById('brandSealSlot');
@@ -3953,8 +5057,9 @@
     renderCraftScene();
     renderBusScene();
 
-    /* 同步收藏角标与小结 */
+    /* 同步收藏角标、三站印章与小结 */
     syncFavoriteUI();
+    syncStampUI();
 
     /* 异步加载离线 IndexedDB 中已保存的真人录音与展陈实拍图 */
     MediaStore.init().then(function () {
@@ -4020,6 +5125,45 @@
       }
     });
 
+    /* 顶栏一键重置演示态（清空体验印章/对话/盲区/收藏，保留馆员自定义资料，方便现场汇报随时重演） */
+    var resetDemoBtn = document.getElementById('resetDemoBtn');
+    var resetDemoIcon = document.getElementById('resetDemoBtnIcon');
+    if (resetDemoIcon) resetDemoIcon.innerHTML = SVG.icon('reset');
+    if (resetDemoBtn) {
+      resetDemoBtn.addEventListener('click', function () {
+        VoiceInputController.stop();
+        RecorderController.abort();
+        SpeechController.stop();
+        state.hallChapterId = 'c-1928';
+        state.hallAudienceMode = 'general';
+        state.signalChoiceToken = null;
+        state.signalChoiceAction = null;
+        state.signalResult = null;
+        state.chatMessages = [];
+        state.favorites = [];
+        state.craftViewMode = {};
+        state.studioMotif = 'lanmei';
+        state.studioCarrier = 'handkerchief';
+        state.studioPalette = 'teal';
+        state.studioText = '鸭兰';
+        state.postcardSignature = '';
+        state.postcardSaved = false;
+        state.stamps = { hall: false, craft: false, bus: false };
+        state.blindSpots = [];
+        state.prefillQaQuestion = '';
+        saveFavorites([]);
+        saveStamps();
+        saveBlindSpots();
+        renderHallScene();
+        renderCraftScene();
+        renderBusScene();
+        syncFavoriteUI();
+        syncStampUI();
+        switchScene('hall', { updateUrl: true, silentStamp: true });
+        showToast('已重置为初始演示状态，可直接开始现场汇报');
+      });
+    }
+
     /* 顶栏一键全屏演示切换 */
     var fsBtn = document.getElementById('fullscreenToggleBtn');
     var fsIcon = document.getElementById('fullscreenBtnIcon');
@@ -4079,7 +5223,7 @@
 
     /* 按 URL 参数 ?scene=hall|craft|bus 直达初始场景（默认静音） */
     var initialScene = parseInitialScene();
-    switchScene(initialScene, { updateUrl: false });
+    switchScene(initialScene, { updateUrl: false, silentStamp: true });
 
     /* 支持 ?scene=hall&mode=curator(&tab=qa) 直达馆员维护工作台 */
     var curatorMode = parseInitialCuratorMode();

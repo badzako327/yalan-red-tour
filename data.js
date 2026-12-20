@@ -13,10 +13,37 @@
       storageKey: 'yalan_red_tour_favorites_v1',
       hallStorageKey: 'yalan_red_tour_hall_content_v1',
       aiConfigStorageKey: 'yalan_red_tour_ai_config_v1',
+      stampsStorageKey: 'yalan_red_tour_stamps_v1',
+      blindSpotsStorageKey: 'yalan_red_tour_blindspots_v1',
       mediaDbName: 'yalan_red_tour_media_db_v1',
       speechUnsupportedTip: '当前浏览器暂不支持语音朗读，可直接阅读页面文字讲解，或在“馆员维护”中上传真人讲解音频。',
       speechErrorTip: '语音朗读未能启动，请检查设备音量或使用馆员真人讲解音频。'
     },
+
+    /* 三站轻集章配置：把展馆→工坊→哒克兰岛串成完整乡村漫游闭环 */
+    stamps: [
+      {
+        id: 'hall',
+        short: '薪火',
+        name: '薪火章',
+        scene: 'hall',
+        hint: '展馆完成听讲或接头暗号体验即可点亮'
+      },
+      {
+        id: 'craft',
+        short: '绣艺',
+        name: '绣艺章',
+        scene: 'craft',
+        hint: '工坊细看针脚或试配 AI 纹样即可点亮'
+      },
+      {
+        id: 'bus',
+        short: '水乡',
+        name: '水乡章',
+        scene: 'bus',
+        hint: '抵达哒克兰岛候车点位自动点亮'
+      }
+    ],
 
     scenes: {
       hall: { id: 'hall', chip: '点位 ① · 展馆', navLabel: '① 展馆听故事' },
@@ -38,6 +65,98 @@
       storySpeech:
         '1928年，千亩墩孤岛密会。1928年4月，中共杭县党员代表会议在鸭兰村千亩墩太平庵秘密召开。太平庵所在小岛四面环水，进出只能靠船。鸭兰村支部党员分头接送代表、沿途警戒，保障会议顺利举行并安全撤离。',
       storySource: '来源：浙江省保密局、浙江省政府门户网站公开党史资料',
+      /* 分人群讲解口吻配置（解决小村讲解员接待不同群体痛点） */
+      audienceModes: [
+        { id: 'general', label: '通俗游览', badge: '散客友好 · 约 30 秒' },
+        { id: 'youth', label: '青少年研学', badge: '互动启发 · 地理与智慧' },
+        { id: 'party', label: '党员学习', badge: '党史坐标 · 组织担当' }
+      ],
+      /* 三段核心红色史料（默认直入 1928，补齐 1927 支部诞生与抗战马国华地下斗争） */
+      chapters: [
+        {
+          id: 'c-1927',
+          tabLabel: '1927 支部诞生',
+          eyebrow: '展馆核心史料 · 星火初燃',
+          eraLabel: '1927 · 六月 · 马九成家中',
+          readTime: '约 25 秒读完',
+          title: '《1927 · 杭州第一个农村党支部》',
+          artType: 'branch',
+          keyFacts: ['1927年6月', '马东林主持', '马九成家中', '杭州第一个农村党支部'],
+          story:
+            '1927年6月，马东林来到鸭兰村，与马国华、马九成等党员在村民马九成家中秘密召开党员会议，正式成立中共鸭兰村支部，由马国华任书记、马九成任副书记。这是余杭第一个中共支部，也是杭州地区第一个农村党支部。',
+          audienceTexts: {
+            general:
+              '1927年6月，马东林来到鸭兰村，与马国华、马九成等党员在村民马九成家中秘密召开党员会议，正式成立中共鸭兰村支部，由马国华任书记、马九成任副书记。这是余杭第一个中共支部，也是杭州地区第一个农村党支部。',
+            youth:
+              '想一想，九十多年前为什么革命星火会先在一座江南水乡小村点亮？1927年6月，马东林在鸭兰村村民马九成家中主持召开会议，成立了中共鸭兰村支部，由马国华担任书记、马九成担任副书记——这也是杭州地区最早的农村党支部。',
+            party:
+              '1927年6月，在革命形势严峻之际，马东林深入基层，在鸭兰村马九成家中主持成立中共鸭兰村支部，马国华任书记、马九成任副书记。作为杭州地区第一个农村党支部，它为后续区域党组织发展与群众动员奠定了组织根基。'
+          },
+          source: '来源：浙江省政府门户网站公开史料及地方党史文献'
+        },
+        {
+          id: 'c-1928',
+          tabLabel: '1928 千亩墩密会',
+          eyebrow: '展馆核心史料',
+          eraLabel: '1928 · 四月 · 千亩墩太平庵',
+          readTime: '约 30 秒读完',
+          title: '《1928 · 千亩墩孤岛密会》',
+          artType: 'island',
+          keyFacts: ['1928年4月', '千亩墩太平庵', '四面环水靠船进出', '党员接送警戒'],
+          story:
+            '1928年4月，中共杭县党员代表会议在鸭兰村千亩墩太平庵秘密召开。太平庵所在小岛四面环水，进出只能靠船。鸭兰村支部党员分头接送代表、沿途警戒，保障会议顺利举行并安全撤离。',
+          audienceTexts: {
+            general:
+              '1928年4月，中共杭县党员代表会议在鸭兰村千亩墩太平庵秘密召开。太平庵所在小岛四面环水，进出只能靠船。鸭兰村支部党员分头接送代表、沿途警戒，保障会议顺利举行并安全撤离。',
+            youth:
+              '为什么这次重要会议要选在一座只能坐船上去的小岛？1928年4月，中共杭县党员代表会议在四面环水的千亩墩太平庵秘密召开。水网既是天然屏障，党员们又用《东南日报》和“捋头发”核验身份、分头摇船接送警戒，保障会议安全撤离。',
+            party:
+              '1928年4月，中共杭县党员代表会议（杭县第一次党代会）在千亩墩太平庵秘密召开。面对严峻斗争环境，鸭兰村党支部依托水乡地形严密布哨、规范接头暗号、有序组织接送与撤离，展现了早期基层党组织极强的保密纪律与凝聚力。'
+          },
+          source: '来源：浙江省保密局、浙江省政府门户网站公开党史资料'
+        },
+        {
+          id: 'c-war',
+          tabLabel: '抗战 · 地下斗争',
+          eyebrow: '展馆核心史料 · 烽火担当',
+          eraLabel: '抗战时期 · 马国华夫妇地下斗争',
+          readTime: '约 25 秒读完',
+          title: '《抗战时期 · 鸭兰地下斗争》',
+          artType: 'resistance',
+          keyFacts: ['抗战时期', '马国华夫妇', '收集敌军情报', '破坏军列与碉楼'],
+          story:
+            '抗日战争时期，鸭兰村支部首任书记马国华与夫人带领当地党员坚持敌后地下斗争，积极收集敌军情报，参与摧毁日军军用火车、炸毁日军碉楼，并在险境中保护当地群众，使鸭兰红色薪火绵延不绝。',
+          audienceTexts: {
+            general:
+              '抗日战争时期，鸭兰村支部首任书记马国华与夫人带领当地党员坚持敌后地下斗争，积极收集敌军情报，参与摧毁日军军用火车、炸毁日军碉楼，并在险境中保护当地群众，使鸭兰红色薪火绵延不绝。',
+            youth:
+              '从和平年代的水乡回望抗战烽火：鸭兰村支部书记马国华和夫人曾带领党员隐蔽收集情报，配合打击日军军用火车与碉楼，还想方设法保护乡亲安全。如今村里打造“鸭兰薪火”品牌，正是希望年轻一代记住这份默默守护。',
+            party:
+              '抗战时期，马国华夫妇率领鸭兰村党员扎根基层开展地下斗争，既承担情报收集、破袭日军军用火车与碉楼等高风险任务，又始终把保护人民群众放在首位，诠释了基层党组织在危难关头的初心与使命。'
+          },
+          source: '来源：鸭兰村地方党史展陈及社会实践调研整理'
+        }
+      ],
+      /* 15 秒“1928 接头暗号”微互动（严守公开史料，不编造虚构台词） */
+      signalQuiz: {
+        title: '15 秒情景核验 · 1928 赴会接头暗号',
+        subtitle: '依据公开史料，选出当年代表登岛前核验身份的两重暗号，完成即可点亮「薪火章」',
+        tokenLabel: '第一重 · 手持信物',
+        tokenOptions: [
+          { id: 'newspaper', label: '手拿《东南日报》，特意露出“东南”二字', correct: true },
+          { id: 'lantern', label: '提一盏红纸水乡灯笼', correct: false },
+          { id: 'hat', label: '反戴竹编斗笠作为标记', correct: false }
+        ],
+        actionLabel: '第二重 · 辨认动作',
+        actionOptions: [
+          { id: 'knock', label: '轻敲木船船舷三下', correct: false },
+          { id: 'hair', label: '配合“捋头发”动作确认身份', correct: true },
+          { id: 'song', label: '低声哼唱江南船歌', correct: false }
+        ],
+        successMsg: '核验通过！1928 年赴会代表正是凭手拿《东南日报》露“东南”与“捋头发”两重暗号安全登岛，已点亮「薪火章」。',
+        retryMsg: '再核对一下史料要点：信物是露出特定字样的报纸，动作是自然不惹眼的日常手势。',
+        source: '来源：浙江省保密局公开报道（2025年11月）'
+      },
       archives: [],
       curator: {
         entryLabel: '馆员维护',
@@ -104,11 +223,35 @@
         },
         {
           id: 'kb-dakelan-island',
-          title: '哒克兰岛大香樟树与秋千打卡点',
-          keywords: ['哒克兰岛', '香樟树', '大香樟', '秋千', '打卡', '风景', '好玩', '明信片', '候车', '拍照', '景点'],
+          title: '哒克兰岛大香樟树、巴士面馆与湿地农产',
+          keywords: ['哒克兰岛', '香樟树', '大香樟', '秋千', '打卡', '风景', '好玩', '明信片', '候车', '拍照', '景点', '巴士面馆', '陆秋芬', '吃什么', '面馆', '咖啡', '藕粉', '莲藕', '大米', '特产'],
           content:
-            '哒克兰岛是鸭兰村极具江南水乡韵味的休闲打卡点，岸边立着枝繁叶茂的大香樟树，树下垂挂木秋千，面向泛波河面。游客可在底部切换至“③ 候车存明信片”直接保存专属《哒克兰岛 · 大香樟树与秋千》电子明信片留念。',
-          source: '来源：鸭兰村实地调研公开文旅介绍'
+            '哒克兰岛保留了原始江南湿地风貌，岸边有枝繁叶茂的大香樟树与木秋千，非常适合候车前拍照打卡。岛上还串联了返乡村民陆秋芬经营的“巴士面馆”、咖啡吧、文创小店以及本地连片种植的莲藕、茭白、荸荠、慈姑和大米、藕粉等特产小站，把红色展馆与水乡漫游自然衔接起来。',
+          source: '来源：鸭兰村实地调研整理'
+        },
+        {
+          id: 'kb-war-maguohua',
+          title: '抗战时期马国华夫妇地下斗争事迹',
+          keywords: ['抗战', '日军', '火车', '军用火车', '碉楼', '炸碉楼', '情报', '地下斗争', '马国华夫妇', '保护群众', '抗日'],
+          content:
+            '抗日战争时期，鸭兰村首任支部书记马国华与夫人带领当地党员坚持敌后地下斗争，收集敌军情报，参与摧毁日军军用火车、炸毁日军碉楼，并全力保护当地群众安全。',
+          source: '来源：鸭兰村地方党史展陈及社会实践调研整理'
+        },
+        {
+          id: 'kb-yalan-xinhuo',
+          title: '“鸭兰薪火”品牌与红色文旅活化',
+          keywords: ['鸭兰薪火', '薪火', '品牌', '大运河红旅第一村', '红旅', '意义', '年轻', '传承', '活化'],
+          content:
+            '“鸭兰薪火”寓意革命精神代代相传，旨在让红色资源从静态展板走向可感知、可参与的沉浸体验，吸引更多年轻人铭记革命历史，并把参观人气进一步带向非遗工坊与水乡岛屿。',
+          source: '来源：鸭兰村文旅公开资料及实地调研整理'
+        },
+        {
+          id: 'kb-ich-ai-boundary',
+          title: '非遗刺绣青年断层与 AI 辅助分工边界',
+          keywords: ['断层', '年轻人', '青年', 'AI', '人工智能', '线脚法', '替代', '辅助设计', '纹样', '定制', '机器', '默会知识'],
+          content:
+            '实地调研发现，鸭兰村绣花目前多由肯静下心来的本地妇女坚守，年轻人参与较少。AI 难以分辨传统织物种类与“线脚法”等手工默会知识，无法替代绣娘的核心手艺；但 AI 可以承担纹样构图与配色起稿，让游客在工坊 10 秒生成定制参考单，再交由绣娘手工绣制，形成清晰的人机分工。',
+          source: '来源：鸭兰村非遗工坊实地调研整理'
         }
       ],
       /* 轻量中文同义词映射表，增强离线自由提问命中率 */
@@ -133,7 +276,16 @@
         '树': '香樟树',
         '樟树': '香樟树',
         '区别': '同一件事',
-        '关系': '同一件事'
+        '关系': '同一件事',
+        '吃面': '巴士面馆',
+        '吃饭': '巴士面馆',
+        '小吃': '巴士面馆',
+        '特产': '藕粉',
+        '水产': '莲藕',
+        '打鬼子': '抗战',
+        '炸火车': '军用火车',
+        '机器人': 'AI',
+        '画图': '辅助设计'
       },
       /* 默认 AI 联网配置（默认关闭，离线 0 费用稳定运行；绝不硬编码任何 API Key） */
       defaultAiConfig: {
@@ -205,6 +357,73 @@
           highlightText: '留意袋面疏朗有致的花纹布局，以及花瓣叠色与水波纹等最费工的局部绣纹。'
         }
       ],
+      /* AI 纹样辅助起稿 × 绣娘手工定制参考单（响应“AI 辅助设计 + 手工线脚不可替代”） */
+      aiStudio: {
+        eyebrow: '人机分工实验 · 破解非遗沟通门槛',
+        title: '《AI 纹样辅助起稿 × 绣娘手工参考单》',
+        intro:
+          '年轻游客可 10 秒组合鸭兰水乡元素生成纹样草图，省去与绣娘反复口头改稿的门槛；真正核心的起针藏线与传统线脚法仍由绣娘手工完成（本单仅作工艺沟通参考，不含定价与交易）。',
+        motifs: [
+          {
+            id: 'lanmei',
+            name: '折枝兰梅',
+            desc: '呼应鸭兰雅韵，疏枝配五瓣梅花',
+            stitchAdvice: '花瓣宜用套针叠色，枝干采用滚针压线、背面藏线收尾'
+          },
+          {
+            id: 'canal',
+            name: '运河水波',
+            desc: '取意大运河江南水纹，线条舒展流动',
+            stitchAdvice: '波纹转折处需手控丝线松紧，采用细密齐针保持匀称光泽'
+          },
+          {
+            id: 'boat',
+            name: '千亩墩轻舟',
+            desc: '化用孤岛轻舟与芦苇意象，融红旅于器物',
+            stitchAdvice: '船篷与水影需手工虚实过渡，AI 难以把控细线疏密节奏'
+          },
+          {
+            id: 'lotus',
+            name: '湿地莲藕',
+            desc: '源自哒克兰岛连片水生作物，清雅质朴',
+            stitchAdvice: '荷叶叶脉采用手工拉锁针勾勒，起针与回针均隐于布背'
+          }
+        ],
+        carriers: [
+          { id: 'handkerchief', name: '刺绣手绢', sizeNote: '细棉方帕 · 角落折枝构图' },
+          { id: 'totebag', name: '刺绣帆布袋', sizeNote: '原色棉帆布 · 袋面居中构图' }
+        ],
+        palettes: [
+          { id: 'teal', name: '青瓷黛蓝', primary: '#2F5568', secondary: '#7EA0A8', accent: '#C59A51' },
+          { id: 'seal', name: '朱砂印红', primary: '#B5382A', secondary: '#C59A51', accent: '#2F5568' },
+          { id: 'gold', name: '宣纸金褐', primary: '#7D5B20', secondary: '#C59A51', accent: '#486A60' },
+          { id: 'lotus', name: '荷塘翠青', primary: '#3A6B5C', secondary: '#83A896', accent: '#B5382A' }
+        ],
+        aiRoleTitle: 'AI 辅助起稿（10 秒出图）',
+        aiRoleDesc: '快速完成鸭兰纹样排版、配色试配与文字位置预览，降低年轻人参与门槛。',
+        artisanRoleTitle: '绣娘核心手工（AI 不可替代）',
+        artisanRoleDesc: '起针藏线、丝线张力、花瓣叠色与传统“线脚法”等默会手艺，必须由鸭兰绣娘一针一线完成。',
+        craftWisdomTitle: '绣娘“指尖智慧”数字化沉淀（破解经验断档）',
+        craftWisdomSteps: [
+          {
+            step: '01',
+            name: '起针藏线判断',
+            tip: '依据棉麻经纬疏密确定落针起角，线头隐入布背花茎下方，正面不露线结。'
+          },
+          {
+            step: '02',
+            name: '丝线松紧控力',
+            tip: '遇水波转折或弧形花边手控抽线张力，过紧易起皱、过松失光泽，机器难模仿。'
+          },
+          {
+            step: '03',
+            name: '套针叠色收尾',
+            tip: '花瓣由浅入深错落压针，把老师傅的配色与判断路径拆解归档，辅助新人学艺。'
+          }
+        ],
+        downloadBtnText: '保存《绣娘手工定制参考单》PNG',
+        downloadFilename: '鸭兰村-绣娘手工定制参考单.png'
+      },
       wealthStory: {
         eyebrow: '共同富裕 · 真实工坊故事',
         title: '《一件绣品，怎样变成村民的一笔工费？》',
@@ -241,7 +460,36 @@
         height: 1260
       },
       saveButtonText: '一键保存明信片',
-      saveSuccessText: '明信片已保存，可发给家人好友'
+      saveSuccessText: '明信片已保存，可发给家人好友',
+      /* 候车/上岛实用指南（面向游客真需求，把红旅客流自然引向岛上村民业态） */
+      islandGuideTitle: '哒克兰岛 · 候车顺路实用贴士',
+      islandGuideSub: '逛完展馆与工坊，上岛歇脚正合适，顺路支持本地村民小店与农产',
+      islandSpots: [
+        {
+          id: 'camphor',
+          tag: '树荫打卡',
+          name: '大香樟树与木秋千',
+          desc: '临水岸边标志性树荫景观，适合候车前小憩合影，与手中明信片同框留念。'
+        },
+        {
+          id: 'noodle',
+          tag: '村民经营',
+          name: '岛上“巴士面馆”',
+          desc: '由返乡村民陆秋芬主理的特色小馆，走累了可以在此吃一碗热面歇歇脚。'
+        },
+        {
+          id: 'produce',
+          tag: '地道物产',
+          name: '湿地时令农产小站',
+          desc: '可顺路了解岛上连片水田出产的莲藕、茭白、荸荠、慈姑，以及本地大米与藕粉。'
+        },
+        {
+          id: 'wetland',
+          tag: '慢游步道',
+          name: '原始湿地疗愈漫步',
+          desc: '保留水乡湿地原貌，沿着岸边咖啡吧与文创小站慢行，感受红旅与水乡融合。'
+        }
+      ]
     }
   };
 
@@ -448,6 +696,122 @@
             '<rect width="66" height="30" rx="5" fill="#B5382A" fill-opacity="0.94"/>' +
             '<rect x="2.5" y="2.5" width="61" height="25" rx="3.5" fill="none" stroke="#FFFCF7" stroke-opacity="0.55" stroke-width="0.9"/>' +
             '<text x="33" y="19.5" text-anchor="middle" fill="#FFFCF7" font-size="12" font-weight="700" font-family="Georgia, serif" letter-spacing="0.8">1928.04</text>' +
+          '</g>' +
+        '</svg>'
+      );
+    },
+
+    /**
+     * 页面 1 展馆水墨画卷（1927 · 杭州第一个农村党支部：江南水乡农舍与窗前星火）
+     */
+    hallBranchStrip: function () {
+      return (
+        '<svg viewBox="0 0 560 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="1927年马九成家中成立中共鸭兰村支部水墨画卷">' +
+          '<defs>' +
+            '<linearGradient id="brSkyGrad" x1="0" y1="0" x2="0" y2="1">' +
+              '<stop offset="0%" stop-color="#E6E4DC"/>' +
+              '<stop offset="55%" stop-color="#F4EFE2"/>' +
+              '<stop offset="100%" stop-color="#DAE3E2"/>' +
+            '</linearGradient>' +
+            '<radialGradient id="brLampGlow" cx="56%" cy="54%" r="34%">' +
+              '<stop offset="0%" stop-color="#F6C86E" stop-opacity="0.72"/>' +
+              '<stop offset="50%" stop-color="#D97E54" stop-opacity="0.18"/>' +
+              '<stop offset="100%" stop-color="#F4EFE2" stop-opacity="0"/>' +
+            '</radialGradient>' +
+            '<linearGradient id="brWaterGrad" x1="0" y1="0" x2="0" y2="1">' +
+              '<stop offset="0%" stop-color="#B7CDD4"/>' +
+              '<stop offset="100%" stop-color="#E6EEE9"/>' +
+            '</linearGradient>' +
+          '</defs>' +
+          '<rect width="560" height="210" fill="url(#brSkyGrad)"/>' +
+          '<path d="M0 128 Q90 76 196 106 T398 84 T560 108 V142 H0 Z" fill="#2F5568" opacity="0.18"/>' +
+          '<rect x="0" y="138" width="560" height="72" fill="url(#brWaterGrad)"/>' +
+          /* 江南粉墙黛瓦农舍群（马九成家） */
+          '<path d="M168 140 Q278 122 418 140 Z" fill="#4C6D6B" opacity="0.82"/>' +
+          '<g transform="translate(226, 66)">' +
+            '<rect x="20" y="34" width="128" height="40" fill="#FFFCF7" stroke="#D5C8B2" stroke-width="1.1"/>' +
+            '<path d="M8 36 Q84 26 160 36 L142 12 Q84 18 26 12 Z" fill="#262B2E"/>' +
+            '<path d="M2 37 Q84 26 166 37" fill="none" stroke="#262B2E" stroke-width="2.6" stroke-linecap="round"/>' +
+            /* 窗棂暖灯星火 */
+            '<rect x="68" y="45" width="32" height="20" rx="2" fill="#E8A948" stroke="#6E4E27" stroke-width="1.2"/>' +
+            '<line x1="84" y1="45" x2="84" y2="65" stroke="#6E4E27" stroke-width="1"/>' +
+            '<line x1="68" y1="55" x2="100" y2="55" stroke="#6E4E27" stroke-width="1"/>' +
+            '<rect x="34" y="47" width="16" height="27" rx="1" fill="#465257"/>' +
+            '<rect x="116" y="48" width="18" height="14" rx="1" fill="#5E686D" opacity="0.6"/>' +
+          '</g>' +
+          '<rect width="560" height="210" fill="url(#brLampGlow)"/>' +
+          /* 河面暖灯倒影与轻涟漪 */
+          '<ellipse cx="310" cy="162" rx="46" ry="9" fill="#EBB962" opacity="0.42"/>' +
+          '<path d="M94 166 Q160 162 224 166" fill="none" stroke="#FFFCF7" stroke-width="1.3" opacity="0.65"/>' +
+          '<path d="M352 178 Q420 174 494 178" fill="none" stroke="#FFFCF7" stroke-width="1.2" opacity="0.55"/>' +
+          /* 屋旁翠竹 */
+          '<g stroke="#2F5568" stroke-linecap="round" fill="none" opacity="0.72">' +
+            '<path d="M192 142 Q186 104 176 74" stroke-width="2"/>' +
+            '<path d="M204 142 Q200 112 194 88" stroke-width="1.5"/>' +
+          '</g>' +
+          '<g transform="translate(18, 16)">' +
+            '<rect width="28" height="106" rx="4" fill="#FFFCF7" fill-opacity="0.82" stroke="#D5C8B2" stroke-width="1"/>' +
+            '<text x="14" y="24" text-anchor="middle" fill="#2F5568" font-size="11.5" font-weight="700" font-family="Songti SC, STSong, serif">星</text>' +
+            '<text x="14" y="40" text-anchor="middle" fill="#2F5568" font-size="11.5" font-weight="700" font-family="Songti SC, STSong, serif">火</text>' +
+            '<text x="14" y="56" text-anchor="middle" fill="#2F5568" font-size="11.5" font-weight="700" font-family="Songti SC, STSong, serif">初</text>' +
+            '<text x="14" y="72" text-anchor="middle" fill="#B5382A" font-size="11.5" font-weight="700" font-family="Songti SC, STSong, serif">燃</text>' +
+            '<text x="14" y="96" text-anchor="middle" fill="#5E686D" font-size="10.5" font-family="Songti SC, STSong, serif">鸭兰</text>' +
+          '</g>' +
+          '<g transform="translate(476, 16)">' +
+            '<rect width="66" height="30" rx="5" fill="#B5382A" fill-opacity="0.94"/>' +
+            '<rect x="2.5" y="2.5" width="61" height="25" rx="3.5" fill="none" stroke="#FFFCF7" stroke-opacity="0.55" stroke-width="0.9"/>' +
+            '<text x="33" y="19.5" text-anchor="middle" fill="#FFFCF7" font-size="12" font-weight="700" font-family="Georgia, serif" letter-spacing="0.8">1927.06</text>' +
+          '</g>' +
+        '</svg>'
+      );
+    },
+
+    /**
+     * 页面 1 展馆水墨画卷（抗战时期 · 马国华夫妇地下斗争：暮色水乡石桥与暗夜烽火意象）
+     */
+    hallResistanceStrip: function () {
+      return (
+        '<svg viewBox="0 0 560 210" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="抗战时期鸭兰村地下斗争水墨画卷">' +
+          '<defs>' +
+            '<linearGradient id="warSkyGrad" x1="0" y1="0" x2="0" y2="1">' +
+              '<stop offset="0%" stop-color="#D7DCE0"/>' +
+              '<stop offset="56%" stop-color="#ECE7DB"/>' +
+              '<stop offset="100%" stop-color="#C8D6D8"/>' +
+            '</linearGradient>' +
+            '<radialGradient id="warBeaconGlow" cx="68%" cy="46%" r="36%">' +
+              '<stop offset="0%" stop-color="#B5382A" stop-opacity="0.28"/>' +
+              '<stop offset="60%" stop-color="#C59A51" stop-opacity="0.1"/>' +
+              '<stop offset="100%" stop-color="#ECE7DB" stop-opacity="0"/>' +
+            '</radialGradient>' +
+          '</defs>' +
+          '<rect width="560" height="210" fill="url(#warSkyGrad)"/>' +
+          '<rect width="560" height="210" fill="url(#warBeaconGlow)"/>' +
+          /* 远山与暮云 */
+          '<path d="M0 124 Q84 72 190 100 T390 76 T560 98 V140 H0 Z" fill="#2F5568" opacity="0.24"/>' +
+          '<path d="M0 134 Q140 104 280 124 T560 112 V146 H0 Z" fill="#3D5964" opacity="0.34"/>' +
+          /* 河面 */
+          '<rect x="0" y="136" width="560" height="74" fill="#B3C6CE"/>' +
+          /* 江南单孔拱桥剪影 */
+          '<path d="M120 142 Q268 88 424 142 L424 150 L344 150 Q272 110 200 150 L120 150 Z" fill="#262B2E" opacity="0.88"/>' +
+          '<path d="M150 126 Q272 82 396 126" fill="none" stroke="#D8CEBC" stroke-width="1.6" opacity="0.7"/>' +
+          /* 远岸微红信号星火与河面倒影 */
+          '<circle cx="386" cy="100" r="6" fill="#B5382A" opacity="0.9"/>' +
+          '<circle cx="386" cy="100" r="14" fill="#B5382A" opacity="0.18"/>' +
+          '<ellipse cx="386" cy="166" rx="28" ry="6" fill="#B5382A" opacity="0.22"/>' +
+          '<path d="M196 168 Q272 152 348 168" fill="none" stroke="#262B2E" stroke-width="1.6" opacity="0.24"/>' +
+          '<path d="M74 182 Q158 178 242 182" fill="none" stroke="#FFFCF7" stroke-width="1.2" opacity="0.55"/>' +
+          '<g transform="translate(18, 16)">' +
+            '<rect width="28" height="106" rx="4" fill="#FFFCF7" fill-opacity="0.82" stroke="#D5C8B2" stroke-width="1"/>' +
+            '<text x="14" y="24" text-anchor="middle" fill="#2F5568" font-size="11.5" font-weight="700" font-family="Songti SC, STSong, serif">烽</text>' +
+            '<text x="14" y="40" text-anchor="middle" fill="#2F5568" font-size="11.5" font-weight="700" font-family="Songti SC, STSong, serif">火</text>' +
+            '<text x="14" y="56" text-anchor="middle" fill="#B5382A" font-size="11.5" font-weight="700" font-family="Songti SC, STSong, serif">薪</text>' +
+            '<text x="14" y="72" text-anchor="middle" fill="#B5382A" font-size="11.5" font-weight="700" font-family="Songti SC, STSong, serif">传</text>' +
+            '<text x="14" y="96" text-anchor="middle" fill="#5E686D" font-size="10.5" font-family="Songti SC, STSong, serif">护民</text>' +
+          '</g>' +
+          '<g transform="translate(476, 16)">' +
+            '<rect width="66" height="30" rx="5" fill="#B5382A" fill-opacity="0.94"/>' +
+            '<rect x="2.5" y="2.5" width="61" height="25" rx="3.5" fill="none" stroke="#FFFCF7" stroke-opacity="0.55" stroke-width="0.9"/>' +
+            '<text x="33" y="19.5" text-anchor="middle" fill="#FFFCF7" font-size="11.5" font-weight="700" font-family="Songti SC, STSong, serif">抗战时期</text>' +
           '</g>' +
         '</svg>'
       );
@@ -895,6 +1259,26 @@
               '<path d="M20 9 H15 V4"/>' +
               '<path d="M15 20 V15 H20"/>' +
               '<path d="M4 15 H9 V20"/>' +
+            '</svg>'
+          );
+        case 'stamp':
+          return (
+            '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
+              '<rect x="5" y="15" width="14" height="4" rx="1.2"/>' +
+              '<path d="M8.5 15 L9.8 10.2 C8.7 9.4 8 8.2 8 6.8 A4 4 0 0 1 16 6.8 C16 8.2 15.3 9.4 14.2 10.2 L15.5 15"/>' +
+            '</svg>'
+          );
+        case 'check':
+          return (
+            '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+              '<path d="M5 12.5 L10 17.5 L19 7.5"/>' +
+            '</svg>'
+          );
+        case 'compass':
+          return (
+            '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+              '<circle cx="12" cy="12" r="8.5"/>' +
+              '<polygon points="15.8,8.2 13.4,13.4 8.2,15.8 10.6,10.6"/>' +
             '</svg>'
           );
         default:
